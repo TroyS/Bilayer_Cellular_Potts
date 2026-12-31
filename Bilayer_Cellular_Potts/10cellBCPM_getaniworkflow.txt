@@ -1,0 +1,11 @@
+#This will unzip folders and produce the vtk files for analysis
+
+cd /media/tyler/'One Touch'/Troy_Research/Cellular_Potts/Paperdata 
+
+unzip -qq A1040seed10.zip -d /home/tyler
+
+cp /home/tyler/Troy_Stuff/Misc_Code/getvtkfrom dat /home/tyler/A1040seed10
+
+cd /home/tyler/A1040seed10
+
+cp *edgematch.dat /media/tyler/'One Touch'/Troy_Research/Cellular_Potts/Paperdata/Edgematch

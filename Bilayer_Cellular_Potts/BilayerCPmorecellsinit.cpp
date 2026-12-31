@@ -182,8 +182,8 @@ for (hx=0; hx < ns; hx++)
 //Then we setup the layers
 
 if (nsub == 0) {
-setgridVoro2(pnts1, gd1, 1, 1);
-setgridVoro2(pnts2, gd2, 1, 2); }
+setgridVoro2(pnts1, gd1, 0, 1);
+setgridVoro2(pnts2, gd2, 0, 2); }
 
 if (nsub != 0) {
 setgridVoro2(pnts1, gd1, 0, 1);

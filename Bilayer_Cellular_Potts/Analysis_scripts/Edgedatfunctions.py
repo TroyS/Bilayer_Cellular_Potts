@@ -9,6 +9,7 @@ from matplotlib.colors import TABLEAU_COLORS, same_color
 from matplotlib.pyplot import cm
 from matplotlib import cm
 import math
+import os
 
 ###################################################
 #Here we get the number of lines in the edgematch file
@@ -59,6 +60,27 @@ def getdata(fle,n):
     return ny.array(tsPB)
 
 #######################################
+#Let's check which files exist
+
+def checkfileexist(n, np0,nbi,nse, namep0,namebi,namesee,name):
+
+
+    for p0 in range(0,np0):
+        for bi in range(0, nbi):
+            for se in range(0, nse):
+                filenme = namep0[p0] + namesee[se] + "Bi_" + namebi[bi] + name
+
+                exist = 0
+
+                if os.path.isfile(filenme) and os.path.getsize(filenme) > 0:
+                    exist = 1
+
+                if exist == 0:
+                    print("Missing file " + filenme + "\n")
+
+
+##########################################
+
 #We get all the data for a configuration at once
 
 def getalldata(n, np0,nbi,nse, namep0,namebi,namesee,name):
@@ -1949,6 +1971,43 @@ def plotregimemap(Reg,Xv,Yv,bound,ytick,mapindx,floop):
 
     floop+=1
     return floop
+
+##################################################
+
+def plotregimemapsimple(Reg,Xv,Yv,bound,ytick,mapindx,floop):
+
+    cyticks1=ytick
+    if mapindx == 1:
+        cmap2 = 'rainbow'
+    elif mapindx == 2:
+        cmap2 = 'jet'
+    elif mapindx == 3:
+        cmap2 = 'plasma'
+    else:
+        cmap2 = 'terrain'
+
+
+    [X,Y] = ny.meshgrid(Xv,Yv)
+
+#    regimefix = ny.zeros((len(Yv),len(Xv)))
+#    for x in range(0,len(Xv)):
+#        for y in range(0,len(Yv)):
+#            regimefix[y,x] = Reg[x,y]
+
+    plt.figure(floop)
+    contour1 = plt.figure(floop)
+#    contour = plt.contourf(X,Y,regimefix,levels=bound, cmap=cmap2)
+    contour = plt.contourf(X,Y,Reg,levels=bound, cmap=cmap2)
+    cbar = plt.colorbar(contour, location='right')
+    cbar.ax.tick_params(labelsize=32)
+    plt.yticks(ytick)
+    plt.tick_params(axis='both',labelsize=26)
+    plt.grid()
+
+    floop+=1
+    return floop
+
+
 
 ###################################################
 #We plot half the lines

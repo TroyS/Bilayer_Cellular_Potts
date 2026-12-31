@@ -10,6 +10,8 @@ from matplotlib.colors import TABLEAU_COLORS, same_color
 from matplotlib.pyplot import cm
 from matplotlib import cm
 
+rad3 = math.sqrt(3)
+
 ######################################################
 
 #First we get the number of lines in a file
@@ -34,8 +36,16 @@ def getinforegion(fle):
         nx = int(rdata[1])
         lat = int(rdata[2])
         nc = int(rdata[3])
+        ny = ns/nx
+        
+        if lat==2:
+            lat = float(math.sqrt(2/rad3))
+        xmin = lat
+        xmax = (nx+0.5)*lat
+        ymin = rad3*lat/2
+        ymax = rad3*lat*ny/2
 
-    return ns, nx, lat, nc
+    return ns, nx, lat, nc, ny, xmin, xmax, ymin, ymax 
 
 
 

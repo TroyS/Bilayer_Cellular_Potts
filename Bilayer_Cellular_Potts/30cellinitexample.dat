@@ -1,0 +1,19 @@
+Latt 2 
+Conflu 1
+Ncells 30
+Medium 0
+Areai 1080
+Nx 180 
+Adhesion 0 0
+Bilayer 0 0 
+lambA 4 4 
+lambP 1 1
+Activ 0 0
+Acttime 32400 32400
+Temperature 10
+Timesteps 500
+Areal1 1080
+Areal2 1080
+Peril1 148 
+Peril2 148 
+Freq 10

@@ -573,7 +573,7 @@ Perimavg = 0; Edgematavg = 0; Matchperiratio = 0;
 
 			checkmtch3 = regionbimatchpointy(pnts1,nei1, lowbound,midbound);
 
-                        checkmtch2 = regionbimatchpointy(pnts2,nei2,lowbound,midbound);
+                        checkmtch4 = regionbimatchpointy(pnts2,nei2,lowbound,midbound);
 
 
 

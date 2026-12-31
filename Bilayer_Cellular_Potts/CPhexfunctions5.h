@@ -2699,7 +2699,9 @@ double dist;
 double xcel[nall], ycel[nall];
 
 
-for (i = 0; i < nall; i++)
+xcel[0] = 0; ycel[0] = 0;
+
+for (i = 1; i < nall; i++)
 {
 
 	rindx = uint_distpoints(rng);
@@ -2721,6 +2723,7 @@ for (i = 0; i < nall; i++)
 	{
 
 		nck = 0;
+		j = 0;
 		for (j=0; j<nsites; j++)
 		{
 			if (rsites[j] == rindx) 
@@ -2754,12 +2757,13 @@ for (i = 0; i < nall; i++)
 
 int k = 0;
 
-int site = 0;
+int site;
 
 for (j=0; j<nps; j++)
 {
+	site = 0;
 	dchkmin = (Lenx+1)*(Leny+1);
-	for (k=0; k<nall; k++)
+	for (k=1; k<nall; k++)
 	{
 		dist = (pt[j].xhex-xcel[k])*(pt[j].xhex-xcel[k])+
 		       (pt[j].yhex-ycel[k])*(pt[j].yhex-ycel[k]);
@@ -4121,6 +4125,437 @@ std::cout << "End list index " << nl.List[mm] << " perimeter " << poit[mnd].Peri
 
 
 }	//Ends the function
+
+///////////////////////////////////////////////
+//
+//bookmark
+//This version will change the temperature on specific intervals of MCS
+void CPedgealghexfluc(Point poit[], Point poit2[], Grid& gee,Cellprop CC[],Cellprop LL[], Hamil& engy, double Temp, double Temp2, int Freq, double L, Nlist& nl)  
+{								
+
+//clock_t t1;
+
+//t1 = clock();
+
+//We get the number of points in the system
+
+int nps = gee.NP, nall = gee.Nnum, nget = nl.n;
+
+
+//std::cout << "begin function" << std::endl;
+
+if (nget == 0 ) {std::cout << "Got 0 elements, error " << std::endl; return;}
+
+std::uniform_int_distribution<uint32_t> uint_distAll(0,nps-1);
+
+std::uniform_int_distribution<uint32_t> uint_distperi(0,nget-1);
+
+std::uniform_int_distribution<uint32_t> uint_prob(1,100);
+
+std::uniform_int_distribution<uint32_t> uint_distneihex(0,5);
+
+engy.Hclear();		//We clear the energy
+
+
+//We randomly pick a point on the grid
+
+int ranum0 = uint_distperi(rng);
+
+int ranum = nl.List[ranum0];
+
+//std::cout << ranum << std::endl;
+
+//We get the cell the point belongs to
+
+int idc1 = poit[ranum].cnum;
+
+//We copy the cell properties
+
+int i=0;
+int j=0;
+
+
+/////////////
+///
+//We make a vector to get the neighbors
+i = 0;
+j = -1;
+//We pick one of the neighbors that are of a different cell
+
+int ic, ihe;
+
+vector<int> neiind;
+
+for (i=0; i<6; i++) { ic = poit[ranum].neiind[i]; ihe = poit[ic].cnum; // std::cout << "ranum neighbor " << ic << ", with cell type " << ihe << std::endl;
+	if (ihe != idc1) { neiind.push_back(ic); j +=1; } 
+		}
+
+std::uniform_int_distribution<uint32_t> uint_distnei(0,j);
+
+
+int ranum2 =uint_distnei(rng);
+
+//ranum3 = neigh[ranum2]; 
+
+int ranum3 = neiind[ranum2];
+
+//std::cout << ranum << " , " << ranum3 << std::endl;
+
+//We get the cell this belongs to
+
+int idc2 = poit[ranum3].cnum; 
+
+//And we get the original neighbor list
+
+i = 0;
+//for (i=0; i<6; i++) { ic = neigh2[i]; ihe = poit[ic].cnum; std::cout << "copy site neighbor " << ic << ", with cell type " << ihe << std::endl; }
+
+
+
+//As well as the neighbor list for the site on the other layer
+//
+
+
+///////////////////////////////
+
+//If the points belong to different cells we try to copy		
+		
+
+if  ( idc1 != idc2  )
+{
+
+int idc3 = poit2[ranum3].cnum;
+
+i = 0;
+j = 0;
+
+//We subtract off some activity
+
+for (j = 0; j<nps; j++) {
+if (poit[j].Activ >0 ) {poit[j].Activ -= 1; } }
+
+
+
+//The area of the cell at the change attempt changes by 1
+//
+
+CC[idc2].Ai2 = CC[idc2].Ai-1;
+CC[idc1].Ai2 = CC[idc1].Ai+1;
+
+CC[idc2].Aihex2 = CC[idc2].Aihex - sqrt(3)*L*L/2;
+CC[idc1].Aihex2 = CC[idc1].Aihex + sqrt(3)*L*L/2;
+
+//Then we introduce activity
+
+//First is the cell extending
+
+double gma = GMactivehex(poit,ranum);
+
+double Hact1 = CC[idc1].lamact*gma/CC[idc1].maxact;
+
+engy.Hactold += Hact1;
+	
+//Then the cell receding
+
+gma = GMactivehex(poit,ranum3);
+
+double Hact2 = CC[idc2].lamact*gma/CC[idc2].maxact;
+
+engy.Hactnew += Hact2;
+
+//std::cout << "got activity " << std::endl;
+
+/////////////////////////////
+
+//Now we get the change in the perimeter/adhesion/bilayer energies
+
+int indx;
+
+int cnuml1, cnuml2;
+
+
+int Pold[nall] = {0}, Pnew[nall] = {0};
+int emold1[nall] = {0}, emnew1[nall] = {0}; 
+int emold2[nall] = {0}, emnew2[nall] = {0};
+
+
+for (j =0; j<6; j++)
+{
+	indx = poit[ranum3].neiind[j];
+
+//First the old parameters
+
+	cnuml1 = poit[indx].cnum;
+
+	cnuml2 = poit2[indx].cnum;
+
+	if (cnuml1 != idc2 )
+
+	{
+		engy.Hadhold += (CC[idc2].Ji + CC[cnuml1].Ji)/2;
+		Pold[idc2] += 1;
+		Pold[cnuml1] += 1;
+
+		if (cnuml2 != idc3) 
+			{
+				engy.Hlayold+=(CC[idc2].Jlay + LL[idc3].Jlay)/2;
+				emold1[idc2] += 1;
+				emold1[cnuml1] += 1;
+				emold2[idc3] += 1;
+				emold2[cnuml2] += 1;
+			}		
+		
+	}
+
+
+//std::cout << "got old parameters for " << j << " , " << indx << std::endl;
+
+//Then the new parameters, cell type idc1 is now at the square
+
+        if (cnuml1 != idc1 )
+
+        {
+                engy.Hadhnew += (CC[idc1].Ji + CC[cnuml1].Ji)/2;
+                Pnew[idc1] += 1;
+		Pnew[cnuml1] += 1;
+
+                if (cnuml2 != idc3)
+                        {
+                                engy.Hlaynew+=(CC[idc1].Jlay + LL[idc3].Jlay)/2;
+                                emnew1[idc1] += 1;
+                                emnew1[cnuml1] += 1;
+                                emnew2[idc3] += 1;
+                                emnew2[cnuml2] += 1;
+
+                        }
+
+        }
+
+//std::cout << "got new parameters for " << j << " , " << indx << std::endl;
+
+
+} //End neighbor loop
+
+
+//Then the area and perimeter energies. 
+//
+//The area of the cell at the change attempt changes by 1
+//
+
+
+i = 0;
+
+
+for(i=0; i<nall; i++) 
+{
+
+	//The perimeter changes by the amount we tracked
+//
+
+        CC[i].Pi2 = CC[i].Pi + Pnew[i] - Pold[i];
+
+        CC[i].edgemC2 = CC[i].edgemC + emnew1[i] - emold1[i];
+
+	CC[i].Pihex2 = CC[i].Pihex + (Pnew[i]-Pold[i])*L/sqrt(3);
+
+
+	//engy.HAold += CC[i].Asd();
+	//engy.HPold += CC[i].Psd();
+	engy.HAold += CC[i].Asdhex();
+        engy.HPold += CC[i].Psdhex();
+
+
+//	CC[i].getshapei();
+
+
+	//engy.HAnew += CC[i].Asd2();
+	//engy.HPnew += CC[i].Psd2();
+	engy.HAnew += CC[i].Asdhex2();      
+	engy.HPnew += CC[i].Psdhex2();
+
+
+}
+
+//std::cout << "Area " << engy.HAold << ", " << engy.HAnew << std::endl;
+//std::cout << "Adhesion " << engy.Hadhold << " , " << engy.Hadhnew << std::endl;
+
+//std::cout << engy.HAold << " , " << engy.HPold << " ," << engy.HAnew << " , " << engy.HPnew << std::endl; 
+
+
+////////////////
+
+//Now we do the energy check
+//
+
+
+double Hold = engy.getHold2();
+
+double Hnew = engy.getHnew2();
+
+double Bprob = exp( -(Hnew-Hold)/Temp );
+
+//std::cout << Bprob << std::endl;
+
+// And now we check
+//
+		
+
+if (Hnew < Hold )
+{
+
+//	std::cout << "started successful copy " << std::endl;
+poit[ranum3].cnum = poit[ranum].cnum;
+neighpropset(poit,poit2,CC,LL,ranum3);
+poit[ranum3].Activ = CC[idc1].maxact; 
+i = 0;	for (i=0; i<nall; i++) 
+{
+	CC[i].Cellupdate(); LL[i].edgemC = LL[i].edgemC + emnew2[i]-emold2[i];
+	
+	if (LL[i].Pi == 0)
+                {LL[i].matchratio = 0;}
+        else
+                {LL[i].matchratio = (double)LL[i].edgemC/(double)LL[i].Pi; }
+	
+}
+
+
+//updatecomCC3D(gee, CC,poit[ranum3].xhex,poit[ranum3].yhex,0,CC[idc2].Aihex,idc2);
+//updatecomCC3D(gee, CC,poit[ranum3].xhex,poit[ranum3].yhex,1,CC[idc1].Aihex,idc1);
+
+
+j = 0;  for (j=0; j<6; j++ ) { indx = poit[ranum3].neiind[j]; 
+				neighpropset(poit,poit2,CC,LL,indx);}
+ 
+
+//auto k1 = find(nl.List.begin(), nl.List.end(),ranum3);
+
+i = 0; j =0;
+
+int nindc4, ge;
+
+int in = 0;
+
+for (i=0; i<nget-in; i++)
+{
+	nindc4 = nl.List[i];
+	if (nindc4 == ranum3) { ge = nl.List[nget-1-in]; nl.List[nget-1-in] = nindc4; nl.List[i] = ge; in+=1; i-=1; }
+
+	for (j=0; j<6; j++) {indx = poit[ranum3].neiind[j]; if (nindc4 == indx) {ge = nl.List[nget-1-in]; nl.List[nget-1-in] = nindc4; nl.List[i] = ge; in+=1; i-=1;}}
+
+}
+
+
+for (j=0; j< in; j++) { nl.List.pop_back(); }
+
+
+	if (poit[ranum3].Peri == 1) { nl.List.push_back(ranum3); }
+//	std::cout << "added index " << ranum3 << std::endl; ncnt = ncnt+1;}
+
+	for (j = 0; j<6; j++) { indx = poit[ranum3].neiind[j];
+	if (poit[indx].Peri == 1) { nl.List.push_back(indx); } }
+//	std::cout << "added index " << nindc3 << std::endl; ncnt = ncnt+1;} }
+
+
+	nl.n = nl.List.size();
+
+//	std::cout << "end successful copy" << std::endl
+
+}
+
+
+
+
+else if (Hnew >= Hold )
+
+	{
+
+	double msprob = (double)uint_prob(rng)/100;
+
+	if ( Bprob >= msprob)
+
+	{	
+
+//		std::cout << "begin successful copy" << std::endl;
+poit[ranum3].cnum = poit[ranum].cnum;
+neighpropset(poit,poit2,CC,LL,ranum3);
+poit[ranum3].Activ = CC[idc1].maxact; 
+i = 0; for (i=0; i<nall; i++) 
+{	
+	CC[i].Cellupdate(); LL[i].edgemC = LL[i].edgemC + emnew2[i]-emold2[i];
+	if (LL[i].Pi == 0)
+                {LL[i].matchratio = 0;}
+        else
+                {LL[i].matchratio = (double)LL[i].edgemC/(double)LL[i].Pi; }
+
+}
+
+updatecomCC3D(gee, CC,poit[ranum3].xhex,poit[ranum3].yhex,0,CC[idc2].Aihex,idc2);
+updatecomCC3D(gee, CC,poit[ranum3].xhex,poit[ranum3].yhex,1,CC[idc1].Aihex,idc1);
+
+j = 0;  for (j=0; j<6; j++ ) { indx = poit[ranum3].neiind[j]; 
+		neighpropset(poit,poit2,CC,LL,indx); }
+ 
+//auto k1 = find(nl.List.begin(), nl.List.end(),ranum3);
+
+i = 0; j =0;
+
+int nindc4, ge;
+
+int in = 0;
+
+for (i=0; i<nget-in; i++)
+{
+	nindc4 = nl.List[i];
+	if (nindc4 == ranum3) { ge = nl.List[nget-1-in]; nl.List[nget-1-in] = nindc4; nl.List[i] = ge; in+=1; i-=1; }
+
+	for (j=0; j<6; j++) {indx = poit[ranum3].neiind[j]; if (nindc4 == indx) {ge = nl.List[nget-1-in]; nl.List[nget-1-in] = nindc4; nl.List[i] = ge; in+=1; i-=1;}}
+
+
+}
+
+for (j=0; j< in; j++) { nl.List.pop_back(); }
+
+
+	if (poit[ranum3].Peri == 1) { nl.List.push_back(ranum3); }
+//	std::cout << "added index " << ranum3 << std::endl; ncnt = ncnt+1;}
+
+	for (j = 0; j<6; j++) { indx = poit[ranum3].neiind[j];
+	if (poit[indx].Peri == 1) { nl.List.push_back(indx); } }
+//	std::cout << "added index " << nindc3 << std::endl; ncnt = ncnt+1;} }
+
+
+	nl.n = nl.List.size();
+
+
+//std::cout << "successful copy attempt" << std::endl;
+
+
+	}	//Bprob check
+
+
+	}	//If Hnew > Hold 
+
+
+i = 0; for (i=0; i<nall; i++) { CC[i].getshapei(); CC[i].Cellupdate2(); }
+
+engy.dH = Hnew-Hold;
+
+
+
+} // This ends the case of two different cell types
+
+/*
+mm = 0; int nget2 = nl.n; int mnd;
+
+for (mm = 0; mm < nget2; mm++ ) { mnd = nl.List[mm];
+std::cout << "End list index " << nl.List[mm] << " perimeter " << poit[mnd].Peri << " interfaces " << poit[mnd].nperi << std::endl;}
+*/
+
+//std::cout << "successful function " << std::endl;
+
+
+}	//Ends the function
+
 
 
 /////////////////////////////////////////////////
